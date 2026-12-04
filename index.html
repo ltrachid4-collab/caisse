@@ -408,7 +408,7 @@ function srcCard(){
 function homeView(me){
   const i=sum(okC()),o=outSum(db.expenses),mk=monthKey(Date.now()),list=ops({contribs:inM(okC(),mk),expenses:inM(db.expenses,mk)});
   return banner(me)+cards3(i,'الداخل',o,'الخارج',i-o,'المتبقي')+
-  debtBox()+(NEWS?'<div class="ticker"><b class="tlab">آخر الأخبار</b><div class="tscroll"><span>'+esc(NEWS)+'</span></div></div>':'')+'<h3>نسبة المصروف</h3><div class="card" style="text-align:center">'+donut(i,o,'مصروف','#639922','#e24b4a','المتبقي','المصروف')+'</div>'+
+  debtBox()+(NEWS?'<div class="ticker"><b class="tlab">آخر الأخبار</b><div class="tscroll"><span>'+[1,2,3,4].map(function(){return esc(NEWS)}).join(' &nbsp;•&nbsp; ')+'</span></div></div>':'')+'<h3>نسبة المصروف</h3><div class="card" style="text-align:center">'+donut(i,o,'مصروف','#639922','#e24b4a','المتبقي','المصروف')+'</div>'+
   '<h3>مساهمات الأعضاء</h3><div class="card">'+memberBars()+'</div>'+
   '<h3>آخر 6 أشهر</h3><div class="card">'+monthChart(function(k){return sum(inM(okC(),k))},function(k){return outSum(inM(db.expenses,k))},'الداخل','الخارج')+'</div>'+
   '<h3>آخر العمليات · '+monthLabel(mk)+'</h3>'+listBox(list,'لا توجد عمليات فهاد الشهر بعد.');
