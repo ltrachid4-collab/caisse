@@ -75,7 +75,7 @@ const FIREBASE_CONFIG={
 </script>
 <script>
 const MONTHS=['يناير','فبراير','مارس','أبريل','ماي','يونيو','يوليوز','غشت','شتنبر','أكتوبر','نونبر','دجنبر'];
-let db={members:[],contribs:[],expenses:[],payments:[],darOps:[]},SRC_MONTHLY=500,SRC_RECORDER=null,NEWS='',session=null,tab='home',curMonth=monthKey(Date.now());
+let LOGS=[],db={members:[],contribs:[],expenses:[],payments:[],darOps:[]},SRC_MONTHLY=500,SRC_RECORDER=null,NEWS='',session=null,tab='home',curMonth=monthKey(Date.now());
 
 const $=s=>document.querySelector(s);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -302,6 +302,14 @@ const backend={
   stop:function(){unsubs.forEach(function(f){f()});unsubs=[]}
 };
 
+function logEntry(uid,me){
+  let done=false;try{done=sessionStorage.getItem('caisse_logged')===uid;sessionStorage.setItem('caisse_logged',uid)}catch(e){}
+  if(!done)FS.collection('logins').add({uid:uid,name:me.name||'',ts:Date.now()}).catch(function(){});
+  if(me.role==='admin'){LOGS=[];unsubs.push(FS.collection('logins').onSnapshot(function(sn){LOGS=sn.docs.map(function(d){return Object.assign({id:d.id},d.data())}).sort(function(a,b){return b.ts-a.ts}).slice(0,30);refresh()},function(){}))}
+}
+function logsCard(){
+  return '<h3>سجل الدخول (آخر 30)</h3><div class="card">'+(LOGS.length?LOGS.map(function(l){return '<div class="row"><span>'+esc(l.name||'—')+'</span><small>'+fmtDate(l.ts)+'</small></div>'}).join(''):'<div class="empty">ما كاين حتى دخول مسجل.</div>')+'</div>';
+}
 function onAuth(user){
   if(signing)return;
   backend.stop();db={members:[],contribs:[],expenses:[],payments:[],darOps:[]};session=null;tab='home';
@@ -311,6 +319,7 @@ function onAuth(user){
     if(s.exists){
       session=user.uid;boot='ready';
       backend.start(function(n,a){db[n]=a;refresh()},function(){boot='out';backend.logout()});backend.startSrc();
+      logEntry(user.uid,(s.data()||{}));
       render();
     }else{boot='nouser';render()}
   }).catch(function(){boot='nouser';render()});
@@ -469,7 +478,7 @@ function addMember(){
 }
 function newsCard(){return '<div class="card"><h3 style="margin-top:0">شريط الأخبار</h3><label>الخبر (كيبان لكل الأعضاء)</label><input id="nw" value="'+esc(NEWS)+'" placeholder="اكتب الخبر"><div class="row2"><button class="main" onclick="saveNews()">نشر</button><button onclick="saveNews(true)">مسح</button></div></div>'}
 function saveNews(clear){const t=clear?'':$('#nw').value.trim();FS.collection('meta').doc('news').set({text:t,ts:Date.now()},{merge:true}).then(render).catch(function(e){toast(fbMsg(e))})}
-function adminBase(){return '<h2>الإدارة</h2>'+newsCard()+pendingBox()}
+function adminBase(){return '<h2>الإدارة</h2>'+newsCard()+pendingBox()+logsCard()}
 function srcSettings(){
   const sel='<select id="sm_r"><option value="">بلا</option>'+db.members.map(function(m){return '<option value="'+m.id+'"'+(m.id===SRC_RECORDER?' selected':'')+'>'+esc(m.name)+'</option>'}).join('')+'</select>';
   return '<div class="card"><h3 style="margin-top:0">إعدادات الدار آزرو</h3><label>المبلغ الشهري بالدرهم</label><input id="sm_m" type="text" inputmode="decimal" value="'+SRC_MONTHLY+'"><button class="main" style="margin-top:8px" onclick="saveMonthly()">حفظ المبلغ الشهري</button><hr><label>العضو اللي يقدر يسجل الدفعات</label>'+sel+'<button class="main" style="margin-top:8px" onclick="saveRecorder()">حفظ</button></div>';
