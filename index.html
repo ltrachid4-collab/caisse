@@ -75,7 +75,7 @@ const FIREBASE_CONFIG={
 </script>
 <script>
 const MONTHS=['يناير','فبراير','مارس','أبريل','ماي','يونيو','يوليوز','غشت','شتنبر','أكتوبر','نونبر','دجنبر'];
-let LOGS=[],db={members:[],contribs:[],expenses:[],payments:[],darOps:[]},SRC_MONTHLY=500,SRC_RECORDER=null,NEWS='',session=null,tab='home',curMonth=monthKey(Date.now());
+let MSGS=[],LOGS=[],db={members:[],contribs:[],expenses:[],payments:[],darOps:[]},SRC_MONTHLY=500,SRC_RECORDER=null,NEWS='',session=null,tab='home',curMonth=monthKey(Date.now());
 
 const $=s=>document.querySelector(s);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -320,6 +320,7 @@ function onAuth(user){
       session=user.uid;boot='ready';
       backend.start(function(n,a){db[n]=a;refresh()},function(){boot='out';backend.logout()});backend.startSrc();
       logEntry(user.uid,(s.data()||{}));
+      unsubs.push(FS.collection('messages').onSnapshot(function(sn){MSGS=sn.docs.map(function(d){return Object.assign({id:d.id},d.data())}).sort(function(a,b){return a.ts-b.ts}).slice(-100);refresh()},function(){}));
       render();
     }else{boot='nouser';render()}
   }).catch(function(){boot='nouser';render()});
@@ -462,6 +463,21 @@ function doPay(){
   $('#cf').innerHTML='<p class="note">جار الحفظ…</p>';
   backend.add('contribs',{memberId:me.id,amount:a,comment:c,ts:Date.now(),paidTs:pdv?new Date(pdv+'T12:00:00').getTime():null,status:me.role==='admin'?'ok':'pending'}).then(function(){tab=me.role==='admin'?'home':'pay';render();window.scrollTo(0,0)}).catch(function(e){$('#cf').innerHTML='<div class="err">'+fbMsg(e)+'</div>'});
 }
+function chatView(me){
+  const isAdm=me.role==='admin';
+  const list=MSGS.map(function(m){
+    const mine=m.memberId===me.id;
+    return '<div style="display:flex;justify-content:'+(mine?'flex-start':'flex-end')+';margin:6px 0"><div style="max-width:80%;background:'+(mine?'#E6F1FB':'#f1f1ee')+';color:#000;border-radius:12px;padding:8px 10px"><small style="display:block;color:#555">'+esc(m.name||'—')+' · '+fmtDate(m.ts)+'</small><div>'+esc(m.text)+'</div>'+(isAdm?'<div class="row2" style="margin-top:4px">'+delBtn('msg'+m.id,"deleteMsg('"+m.id+"')")+'</div>':'')+'</div></div>';
+  }).join('');
+  return '<h2>الشات</h2><div class="card" style="max-height:55vh;overflow-y:auto">'+(list||'<div class="empty">ما كاين حتى رسالة. ابدا الكلام!</div>')+'</div>'+
+  '<div class="card"><textarea id="chatTxt" rows="2" maxlength="500" placeholder="اكتب رسالتك"></textarea><div class="err" id="errChat"></div><button class="main" style="margin-top:8px" onclick="sendMsg()">إرسال</button></div>';
+}
+function sendMsg(){
+  const me=cur(),t=($('#chatTxt').value||'').trim();
+  if(!me||!t)return;
+  backend.add('messages',{memberId:me.id,name:me.name,text:t,ts:Date.now()}).then(function(){$('#chatTxt').value=''}).catch(fail('errChat'));
+}
+function deleteMsg(id){backend.del('messages',id).then(function(){delKey=null}).catch(function(e){toast(fbMsg(e))})}
 function membersView(me){
   const rows=db.members.filter(m=>m.role!=='admin').map(m=>'<div class="row"><div>'+esc(m.name)+(m.role==='admin'?' <small style="display:inline">(أدمن)</small>':'')+(me.role==='admin'?'<small>'+esc(m.phone)+'</small>':'')+'</div><b>'+money(sum(okC().filter(c=>c.memberId===m.id)))+'</b></div>').join('');
   let form='';
@@ -538,10 +554,10 @@ function render(){
   if(boot==='nouser'){el.innerHTML=nouserView();return}
   const me=cur();
   if(!me){el.innerHTML=loadingView();return}
-  const tabs=[['home','الرئيسية'],['month','الشهر'],['pay','المساهمة'],['dar','الدار آزرو'],['members','الأعضاء']];
+  const tabs=[['home','الرئيسية'],['month','الشهر'],['pay','المساهمة'],['dar','الدار آزرو'],['chat','الشات'],['members','الأعضاء']];
   if(me.role==='admin')tabs.push(['admin','الإدارة'+(pendN()?' ('+pendN()+')':'')]);
   if(!tabs.some(t=>t[0]===tab))tab='home';
-  const views={home:homeView,month:monthView,pay:payView,dar:darView,members:membersView,admin:adminView};
+  const views={home:homeView,month:monthView,pay:payView,dar:darView,chat:chatView,members:membersView,admin:adminView};
   el.innerHTML='<header><span style="display:flex;align-items:center;gap:8px">'+LOGO(28)+'<b>الصندوق المشترك</b></span><button class="link" onclick="toggleLang()">'+(LANG==='ar'?'Français':'العربية')+'</button><button class="link" onclick="logout()">خروج ('+esc(me.name)+')</button></header><main>'+views[tab](me)+'</main><nav>'+tabs.map(t=>'<button class="'+(t[0]===tab?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>').join('')+'</nav>';
 }
 if(FIREBASE_CONFIG.apiKey){backend.init();backend.onAuth(onAuth)}
