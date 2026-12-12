@@ -494,7 +494,13 @@ function addMember(){
 }
 function newsCard(){return '<div class="card"><h3 style="margin-top:0">شريط الأخبار</h3><label>الخبر (كيبان لكل الأعضاء)</label><input id="nw" value="'+esc(NEWS)+'" placeholder="اكتب الخبر"><div class="row2"><button class="main" onclick="saveNews()">نشر</button><button onclick="saveNews(true)">مسح</button></div></div>'}
 function saveNews(clear){const t=clear?'':$('#nw').value.trim();FS.collection('meta').doc('news').set({text:t,ts:Date.now()},{merge:true}).then(render).catch(function(e){toast(fbMsg(e))})}
-function adminBase(){return '<h2>الإدارة</h2>'+newsCard()+pendingBox()+logsCard()}
+function mainOpsForms(){
+  const k=monthKey(Date.now()),list=db.expenses.filter(function(e){return monthKey(e.ts)===k}).sort(function(a,b){return b.ts-a.ts});
+  return '<div class="card"><h3 style="margin-top:0">تسجيل مصروف (الصندوق العام)</h3><label>البيان</label><input id="et" placeholder="شراء مستلزمات"><label>المبلغ بالدرهم</label><input id="ea" type="text" inputmode="decimal"><div class="err" id="err1"></div><button class="main" style="margin-top:8px" onclick="addExpense()">إضافة مصروف</button></div>'+
+  '<div class="card"><h3 style="margin-top:0">سلفة الشهر</h3><label>العضو</label><select id="lm">'+db.members.map(function(m){return '<option value="'+m.id+'">'+esc(m.name)+'</option>'}).join('')+'</select><label>المبلغ بالدرهم</label><input id="la" type="text" inputmode="decimal"><div class="err" id="err2"></div><button class="main" style="margin-top:8px" onclick="addLoan()">تسجيل السلفة</button></div>'+
+  repayCard()+'<h3>مصاريف وسلف هذا الشهر</h3><div class="card">'+(list.length?list.map(function(e){return opRow(expOp(e))}).join(''):'<div class="empty">لا توجد مصاريف بعد.</div>')+'</div>';
+}
+function adminBase(){return '<h2>الإدارة</h2>'+newsCard()+pendingBox()+mainOpsForms()+logsCard()}
 function srcSettings(){
   const sel='<select id="sm_r"><option value="">بلا</option>'+db.members.map(function(m){return '<option value="'+m.id+'"'+(m.id===SRC_RECORDER?' selected':'')+'>'+esc(m.name)+'</option>'}).join('')+'</select>';
   return '<div class="card"><h3 style="margin-top:0">إعدادات الدار آزرو</h3><label>المبلغ الشهري بالدرهم</label><input id="sm_m" type="text" inputmode="decimal" value="'+SRC_MONTHLY+'"><button class="main" style="margin-top:8px" onclick="saveMonthly()">حفظ المبلغ الشهري</button><hr><label>العضو اللي يقدر يسجل الدفعات</label>'+sel+'<button class="main" style="margin-top:8px" onclick="saveRecorder()">حفظ</button></div>';
